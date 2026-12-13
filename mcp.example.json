@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "carrefour-uae": {
+      "command": "/absolute/path/carrefour-uae-mcp/.venv/bin/python",
+      "args": ["-m", "carrefour_mcp.server"],
+      "env": {"CARREFOUR_MODE": "demo"}
+    }
+  }
+}
