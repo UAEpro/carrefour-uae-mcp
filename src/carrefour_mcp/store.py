@@ -53,6 +53,7 @@ def product_url(value: str) -> str:
 FIXTURE = [
     Product("Demo full fat milk, 2L", HOME + "/milk/demo-milk/p/1001", "13.29", True),
     Product("Demo sliced white bread, 600g", HOME + "/bread/demo-bread/p/1002", "4.89", True),
+    Product("Demo corn flakes, 375g", HOME + "/cereal/demo-corn-flakes/p/1003", "11.50", True),
 ]
 
 

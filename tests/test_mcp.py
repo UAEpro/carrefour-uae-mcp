@@ -1,5 +1,6 @@
 import asyncio
 import os
+import subprocess
 import sys
 import unittest
 
@@ -65,20 +66,38 @@ class TestStore(unittest.TestCase):
         asyncio.run(run())
 
 
+class TestSetup(unittest.TestCase):
+    def test_setup_prints_live_config_and_bilingual_welcome(self):
+        output = subprocess.check_output([sys.executable, "-m", "carrefour_mcp.server", "setup"], text=True)
+        self.assertIn("Connect to Carrefour UAE", output)
+        self.assertIn("شبّك حسابك", output)
+        self.assertIn('"CARREFOUR_MODE": "live"', output)
+        self.assertIn("First message:", output)
+
+
 class TestMCP(unittest.IsolatedAsyncioTestCase):
     async def test_real_stdio_demo(self):
         params = StdioServerParameters(command=sys.executable, args=["-m", "carrefour_mcp.server"],
                                        env={"CARREFOUR_MODE": "demo"})
         async with stdio_client(params) as (read, write):
             async with ClientSession(read, write) as session:
-                await session.initialize()
+                init = await session.initialize()
+                self.assertIn("Connect to Carrefour UAE", init.instructions)
+                prompts = await session.list_prompts()
+                self.assertIn("start_shopping", {p.name for p in prompts.prompts})
+                prompt = await session.get_prompt("start_shopping")
+                self.assertTrue(prompt.messages)
                 names = {t.name for t in (await session.list_tools()).tools}
-                self.assertEqual(names, {"connect_account", "search_products", "add_one_to_cart",
-                                         "open_cart", "review_and_checkout"})
+                self.assertEqual(names, {"get_started", "connect_account", "search_products", "add_one_to_cart",
+                                         "add_shopping_list", "open_cart", "review_and_checkout"})
                 async def call(tool, args=None):
                     result = await session.call_tool(tool, args or {})
                     self.assertFalse(result.isError, result)
                     return result.structuredContent
+                guide = await call("get_started")
+                self.assertEqual(guide["mode"], "demo")
+                self.assertIn("does not connect", guide["next_step"])
+                self.assertEqual(guide["order_submission"], "manual_on_carrefour")
                 self.assertEqual((await call("connect_account"))["status"], "simulated")
                 ref = (await call("search_products", {"query": "milk"}))["products"][0]["product_ref"]
                 self.assertEqual((await call("add_one_to_cart", {"product_ref": ref}))["status"], "simulated_added")
@@ -86,4 +105,15 @@ class TestMCP(unittest.IsolatedAsyncioTestCase):
                 cart = await call("review_and_checkout")
                 self.assertEqual(cart["subtotal_aed"], "13.29")
                 self.assertEqual(len(cart["items"]), 1)
+                bread = (await call("search_products", {"query": "bread"}))["products"][0]["product_ref"]
+                duplicate = await call("add_shopping_list", {"product_refs": [bread, bread]})
+                self.assertEqual(duplicate["status"], "invalid_input")
+                cereal = (await call("search_products", {"query": "corn flakes"}))["products"][0]["product_ref"]
+                batch = await call("add_shopping_list", {"product_refs": [bread, cereal]})
+                self.assertEqual(batch["status"], "list_added")
+                self.assertEqual(batch["added"][0]["product"]["price_aed"], "4.89")
+                self.assertEqual(len(batch["added"]), 2)
+                self.assertEqual((await call("open_cart"))["subtotal_aed"], "29.68")
+                replay = await call("add_shopping_list", {"product_refs": [bread]})
+                self.assertEqual(replay["status"], "stopped")
                 self.assertEqual((await call("search_products", {"query": "milk", "limit": 16}))["status"], "invalid_input")

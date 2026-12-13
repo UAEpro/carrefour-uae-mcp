@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "carrefour-uae-mcp"
-version = "0.1.0"
+version = "0.1.1"
 description = "Unofficial local MCP assistant for Carrefour UAE shopping"
 requires-python = ">=3.11"
 dependencies = ["mcp==1.29.0", "playwright>=1.51,<2"]

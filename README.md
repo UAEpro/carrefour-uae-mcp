@@ -12,7 +12,19 @@ python3 -m venv .venv
 .venv/bin/python -m playwright install chromium
 ```
 
-On Windows use `.venv\Scripts\python.exe`. Use the absolute executable and this example for an MCP host that supports local stdio (e.g. Claude Desktop). The repository does not provide a public HTTP endpoint or a hosted ChatGPT connector.
+On Windows use `.venv\Scripts\python.exe`.
+
+### First run
+
+Run `.venv/bin/carrefour-uae-mcp setup` (on Windows, `.venv\Scripts\carrefour-uae-mcp.exe setup`). It tells you what the AI can do and prints your live MCP config with the correct Python path. Paste that config into your local MCP host and restart it. For a no-network trial, change `live` to `demo`.
+
+First message: **“Connect my Carrefour account so I can shop.”** The assistant opens the official sign-in page in a dedicated local browser, and you enter your credentials there. After you sign in, it can search products and add approved items to your cart. You confirm and pay on Carrefour.
+
+If your host supports MCP prompts, pick **start_shopping**. If the host does not display a welcome message on connect, ask “How do I start shopping with Carrefour?” (calls `get_started`). Nothing opens automatically during package installation.
+
+### Manual config
+
+Use the absolute executable and this example for an MCP host that supports local stdio (e.g. Claude Desktop). The repository does not provide a public HTTP endpoint or a hosted ChatGPT connector.
 
 ```json
 {
@@ -26,17 +38,19 @@ On Windows use `.venv\Scripts\python.exe`. Use the absolute executable and this 
 }
 ```
 
-1. Run in **demo** first; it uses fictional items and never opens the network.
+1. Optional: Try **demo** first. It uses fictional items and never opens the network.
 2. Set `CARREFOUR_MODE` to `live` and restart the MCP host. Ask it to call `connect_account`. Sign in yourself in the dedicated Chromium window; set your actual UAE delivery location and shopping mode there. Cookies/session stay in a local dedicated profile under `~/.carrefour-uae-mcp/browser-profile`; do not share, synchronize, or commit it. The MCP does not read or export cookies or request your credentials.
-3. Example: “Find Almarai full fat fresh milk, 2 L. Show the exact variant and AED price. After I approve, add one to my Carrefour cart, then open the cart for me.” No automatic substitutions. The initial adapter supports one fresh Add action per product; use the retailer cart for quantity changes, removals, and substitutions.
+3. Say the whole list in one message: “Use Carrefour. Add Almarai full-fat fresh milk 2 L, L’usine white bread 600 g, and Kellogg’s Corn Flakes 375 g to my cart.” The AI searches each item and adds the exact matches together, without re-confirming each clearly requested item. It asks if a choice or replacement is needed. The initial adapter supports one fresh Add action per product; use the retailer cart for quantity changes, removals, and substitutions.
 4. Check the exact items, quantities, substituted items, fees, slot and final total yourself. Complete checkout from the open Carrefour browser. The checkout handoff freezes the live MCP session; restart it for another shopping trip.
 
 ## Tools
 
 | Tool | Behavior |
 |---|---|
+| `get_started` | Bilingual welcome, current mode and the next step. |
 | `connect_account` | Opens Carrefour sign-in; no credentials through MCP. |
 | `search_products` | Returns observed name, offer link, visible AED price and short-lived reference. |
+| `add_shopping_list` | Adds 1–12 distinct, exact items in one call; reports what changed and stops on an uncertain update. |
 | `add_one_to_cart` | Consumes one reference; rechecks product, offer and price before clicking, and checks the cart badge after. |
 | `open_cart` | Opens Carrefour cart for human review; returns its URL and badge count, not a final quote. |
 | `review_and_checkout` | Opens the cart for manual checkout. No payment methods, order confirmation or background purchases. |
